@@ -1,0 +1,456 @@
+{
+  "asyncapi": "3.0.0",
+  "info": {
+    "title": "Taxonomy Service Events",
+    "version": "1.0.0",
+    "description": "Event specifications for taxonomy service real-time updates and notifications. Enables real-time synchronization across all taxonomy consumers including search, analytics, and entity services."
+  },
+  "servers": {
+    "production": {
+      "host": "events.eventzr.com",
+      "protocol": "kafka",
+      "description": "Production EventBridge via Kafka",
+      "bindings": {
+        "kafka": {
+          "schemaRegistryUrl": "https://schema-registry.eventzr.com",
+          "sasl": {
+            "mechanism": "AWS_MSK_IAM"
+          }
+        }
+      }
+    },
+    "staging": {
+      "host": "events-staging.eventzr.com", 
+      "protocol": "kafka",
+      "description": "Staging EventBridge"
+    },
+    "development": {
+      "host": "localhost:9092",
+      "protocol": "kafka",
+      "description": "Local Kafka development"
+    }
+  },
+  "channels": {
+    "ez.data.taxonomy.updated": {
+      "address": "ez.data.taxonomy.updated",
+      "description": "Taxonomy data changes for real-time synchronization",
+      "bindings": {
+        "kafka": {
+          "topic": "ez.data.taxonomy.updated",
+          "partitions": 12,
+          "replicas": 3,
+          "retention": 7776000000
+        }
+      },
+      "messages": {
+        "taxonomyCreated": {
+          "$ref": "#/components/messages/TaxonomyCreated"
+        },
+        "taxonomyUpdated": {
+          "$ref": "#/components/messages/TaxonomyUpdated"
+        },
+        "taxonomyDeleted": {
+          "$ref": "#/components/messages/TaxonomyDeleted"
+        },
+        "categoryCreated": {
+          "$ref": "#/components/messages/CategoryCreated"
+        },
+        "categoryUpdated": {
+          "$ref": "#/components/messages/CategoryUpdated"
+        },
+        "categoryDeleted": {
+          "$ref": "#/components/messages/CategoryDeleted"
+        },
+        "categoryMoved": {
+          "$ref": "#/components/messages/CategoryMoved"
+        },
+        "entityClassified": {
+          "$ref": "#/components/messages/EntityClassified"
+        },
+        "classificationRemoved": {
+          "$ref": "#/components/messages/ClassificationRemoved"
+        },
+        "bulkClassificationComplete": {
+          "$ref": "#/components/messages/BulkClassificationComplete"
+        }
+      }
+    }
+  },
+  "operations": {
+    "publishTaxonomyEvents": {
+      "action": "send",
+      "channel": {
+        "$ref": "#/channels/ez.data.taxonomy.updated"
+      },
+      "messages": [
+        {
+          "$ref": "#/channels/ez.data.taxonomy.updated/messages/taxonomyCreated"
+        },
+        {
+          "$ref": "#/channels/ez.data.taxonomy.updated/messages/taxonomyUpdated"
+        },
+        {
+          "$ref": "#/channels/ez.data.taxonomy.updated/messages/categoryCreated"
+        },
+        {
+          "$ref": "#/channels/ez.data.taxonomy.updated/messages/entityClassified"
+        }
+      ]
+    }
+  },
+  "components": {
+    "messages": {
+      "TaxonomyCreated": {
+        "name": "TaxonomyCreated",
+        "title": "Taxonomy Created Event",
+        "summary": "Published when a new taxonomy is created",
+        "payload": {
+          "$ref": "#/components/schemas/TaxonomyCreatedPayload"
+        },
+        "headers": {
+          "$ref": "#/components/schemas/EventHeaders"
+        }
+      },
+      "TaxonomyUpdated": {
+        "name": "TaxonomyUpdated",
+        "title": "Taxonomy Updated Event",
+        "summary": "Published when taxonomy metadata is updated",
+        "payload": {
+          "$ref": "#/components/schemas/TaxonomyUpdatedPayload"
+        },
+        "headers": {
+          "$ref": "#/components/schemas/EventHeaders"
+        }
+      },
+      "TaxonomyDeleted": {
+        "name": "TaxonomyDeleted",
+        "title": "Taxonomy Deleted Event",
+        "summary": "Published when a taxonomy is soft deleted",
+        "payload": {
+          "$ref": "#/components/schemas/TaxonomyDeletedPayload"
+        },
+        "headers": {
+          "$ref": "#/components/schemas/EventHeaders"
+        }
+      },
+      "CategoryCreated": {
+        "name": "CategoryCreated",
+        "title": "Category Created Event", 
+        "summary": "Published when a new category is added to taxonomy",
+        "payload": {
+          "$ref": "#/components/schemas/CategoryCreatedPayload"
+        },
+        "headers": {
+          "$ref": "#/components/schemas/EventHeaders"
+        }
+      },
+      "CategoryUpdated": {
+        "name": "CategoryUpdated",
+        "title": "Category Updated Event",
+        "summary": "Published when category details are modified",
+        "payload": {
+          "$ref": "#/components/schemas/CategoryUpdatedPayload"
+        },
+        "headers": {
+          "$ref": "#/components/schemas/EventHeaders"
+        }
+      },
+      "CategoryDeleted": {
+        "name": "CategoryDeleted",
+        "title": "Category Deleted Event",
+        "summary": "Published when a category is removed from taxonomy",
+        "payload": {
+          "$ref": "#/components/schemas/CategoryDeletedPayload"
+        },
+        "headers": {
+          "$ref": "#/components/schemas/EventHeaders"
+        }
+      },
+      "CategoryMoved": {
+        "name": "CategoryMoved", 
+        "title": "Category Moved Event",
+        "summary": "Published when category hierarchy position changes",
+        "payload": {
+          "$ref": "#/components/schemas/CategoryMovedPayload"
+        },
+        "headers": {
+          "$ref": "#/components/schemas/EventHeaders"
+        }
+      },
+      "EntityClassified": {
+        "name": "EntityClassified",
+        "title": "Entity Classified Event",
+        "summary": "Published when entity receives category classification",
+        "payload": {
+          "$ref": "#/components/schemas/EntityClassifiedPayload"
+        },
+        "headers": {
+          "$ref": "#/components/schemas/EventHeaders"
+        }
+      },
+      "ClassificationRemoved": {
+        "name": "ClassificationRemoved",
+        "title": "Classification Removed Event", 
+        "summary": "Published when entity classification is removed",
+        "payload": {
+          "$ref": "#/components/schemas/ClassificationRemovedPayload"
+        },
+        "headers": {
+          "$ref": "#/components/schemas/EventHeaders"
+        }
+      },
+      "BulkClassificationComplete": {
+        "name": "BulkClassificationComplete",
+        "title": "Bulk Classification Complete Event",
+        "summary": "Published when bulk classification operation finishes",
+        "payload": {
+          "$ref": "#/components/schemas/BulkClassificationCompletePayload"
+        },
+        "headers": {
+          "$ref": "#/components/schemas/EventHeaders"
+        }
+      }
+    },
+    "schemas": {
+      "EventHeaders": {
+        "type": "object",
+        "properties": {
+          "eventId": { "type": "string", "format": "uuid" },
+          "eventType": { "type": "string" },
+          "source": { "type": "string", "const": "taxonomy" },
+          "version": { "type": "string", "const": "1.0.0" },
+          "correlationId": { "type": "string", "format": "uuid" },
+          "tenantId": { "type": "string", "format": "uuid" },
+          "userId": { "type": "string", "format": "uuid" },
+          "timestamp": { "type": "string", "format": "date-time" },
+          "schemaVersion": { "type": "string", "const": "1.0.0" }
+        },
+        "required": ["eventId", "eventType", "source", "version", "correlationId", "tenantId", "timestamp"]
+      },
+      "TaxonomyCreatedPayload": {
+        "type": "object",
+        "properties": {
+          "taxonomyId": { "type": "string", "format": "uuid" },
+          "tenantId": { "type": "string", "format": "uuid" },
+          "namespace": { "type": "string" },
+          "entityType": { "type": "string" },
+          "name": { "type": "string" },
+          "description": { "type": "string" },
+          "status": { "type": "string", "enum": ["draft", "active"] },
+          "metadata": { "type": "object" },
+          "createdBy": { "type": "string", "format": "uuid" }
+        },
+        "required": ["taxonomyId", "tenantId", "namespace", "entityType", "name", "status"]
+      },
+      "TaxonomyUpdatedPayload": {
+        "type": "object",
+        "properties": {
+          "taxonomyId": { "type": "string", "format": "uuid" },
+          "tenantId": { "type": "string", "format": "uuid" },
+          "changes": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "object", "properties": { "old": { "type": "string" }, "new": { "type": "string" } } },
+              "description": { "type": "object", "properties": { "old": { "type": "string" }, "new": { "type": "string" } } },
+              "status": { "type": "object", "properties": { "old": { "type": "string" }, "new": { "type": "string" } } },
+              "metadata": { "type": "object", "properties": { "old": { "type": "object" }, "new": { "type": "object" } } }
+            }
+          },
+          "updatedBy": { "type": "string", "format": "uuid" }
+        },
+        "required": ["taxonomyId", "tenantId", "changes"]
+      },
+      "TaxonomyDeletedPayload": {
+        "type": "object",
+        "properties": {
+          "taxonomyId": { "type": "string", "format": "uuid" },
+          "tenantId": { "type": "string", "format": "uuid" },
+          "namespace": { "type": "string" },
+          "entityType": { "type": "string" },
+          "name": { "type": "string" },
+          "categoriesAffected": { "type": "integer" },
+          "classificationsAffected": { "type": "integer" },
+          "deletedBy": { "type": "string", "format": "uuid" }
+        },
+        "required": ["taxonomyId", "tenantId", "namespace", "entityType", "categoriesAffected"]
+      },
+      "CategoryCreatedPayload": {
+        "type": "object", 
+        "properties": {
+          "categoryId": { "type": "string", "format": "uuid" },
+          "taxonomyId": { "type": "string", "format": "uuid" },
+          "tenantId": { "type": "string", "format": "uuid" },
+          "parentId": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "slug": { "type": "string" },
+          "level": { "type": "integer" },
+          "path": { "type": "string" },
+          "sortOrder": { "type": "integer" },
+          "isLeaf": { "type": "boolean" },
+          "aiGenerated": { "type": "boolean" },
+          "confidenceScore": { "type": "number" },
+          "createdBy": { "type": "string", "format": "uuid" }
+        },
+        "required": ["categoryId", "taxonomyId", "tenantId", "name", "slug", "level", "path", "isLeaf"]
+      },
+      "CategoryUpdatedPayload": {
+        "type": "object",
+        "properties": {
+          "categoryId": { "type": "string", "format": "uuid" },
+          "taxonomyId": { "type": "string", "format": "uuid" },
+          "tenantId": { "type": "string", "format": "uuid" },
+          "changes": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "object", "properties": { "old": { "type": "string" }, "new": { "type": "string" } } },
+              "description": { "type": "object", "properties": { "old": { "type": "string" }, "new": { "type": "string" } } },
+              "parentId": { "type": "object", "properties": { "old": { "type": "string" }, "new": { "type": "string" } } },
+              "sortOrder": { "type": "object", "properties": { "old": { "type": "integer" }, "new": { "type": "integer" } } }
+            }
+          },
+          "updatedBy": { "type": "string", "format": "uuid" }
+        },
+        "required": ["categoryId", "taxonomyId", "tenantId", "changes"]
+      },
+      "CategoryDeletedPayload": {
+        "type": "object",
+        "properties": {
+          "categoryId": { "type": "string", "format": "uuid" },
+          "taxonomyId": { "type": "string", "format": "uuid" },
+          "tenantId": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "level": { "type": "integer" },
+          "childrenAffected": { "type": "integer" },
+          "classificationsAffected": { "type": "integer" },
+          "deletedBy": { "type": "string", "format": "uuid" }
+        },
+        "required": ["categoryId", "taxonomyId", "tenantId", "name", "childrenAffected", "classificationsAffected"]
+      },
+      "CategoryMovedPayload": {
+        "type": "object",
+        "properties": {
+          "categoryId": { "type": "string", "format": "uuid" },
+          "taxonomyId": { "type": "string", "format": "uuid" },
+          "tenantId": { "type": "string", "format": "uuid" },
+          "oldParentId": { "type": "string", "format": "uuid" },
+          "newParentId": { "type": "string", "format": "uuid" },
+          "oldPath": { "type": "string" },
+          "newPath": { "type": "string" },
+          "oldLevel": { "type": "integer" },
+          "newLevel": { "type": "integer" },
+          "childrenAffected": { "type": "integer" },
+          "movedBy": { "type": "string", "format": "uuid" }
+        },
+        "required": ["categoryId", "taxonomyId", "tenantId", "newPath", "newLevel", "childrenAffected"]
+      },
+      "EntityClassifiedPayload": {
+        "type": "object",
+        "properties": {
+          "classificationId": { "type": "string", "format": "uuid" },
+          "tenantId": { "type": "string", "format": "uuid" },
+          "entityType": { "type": "string" },
+          "entityId": { "type": "string", "format": "uuid" },
+          "categoryId": { "type": "string", "format": "uuid" },
+          "categoryName": { "type": "string" },
+          "categoryPath": { "type": "string" },
+          "confidenceScore": { "type": "number", "minimum": 0, "maximum": 1 },
+          "assignedBy": { "type": "string", "enum": ["system", "user", "ai"] },
+          "assignmentContext": { "type": "object" },
+          "classifiedBy": { "type": "string", "format": "uuid" }
+        },
+        "required": ["classificationId", "tenantId", "entityType", "entityId", "categoryId", "confidenceScore", "assignedBy"]
+      },
+      "ClassificationRemovedPayload": {
+        "type": "object",
+        "properties": {
+          "classificationId": { "type": "string", "format": "uuid" },
+          "tenantId": { "type": "string", "format": "uuid" },
+          "entityType": { "type": "string" },
+          "entityId": { "type": "string", "format": "uuid" },
+          "categoryId": { "type": "string", "format": "uuid" },
+          "categoryName": { "type": "string" },
+          "reason": { "type": "string" },
+          "removedBy": { "type": "string", "format": "uuid" }
+        },
+        "required": ["classificationId", "tenantId", "entityType", "entityId", "categoryId", "reason"]
+      },
+      "BulkClassificationCompletePayload": {
+        "type": "object",
+        "properties": {
+          "jobId": { "type": "string", "format": "uuid" },
+          "tenantId": { "type": "string", "format": "uuid" },
+          "totalEntities": { "type": "integer" },
+          "successfulClassifications": { "type": "integer" },
+          "failedClassifications": { "type": "integer" },
+          "processingTimeMs": { "type": "integer" },
+          "startedAt": { "type": "string", "format": "date-time" },
+          "completedAt": { "type": "string", "format": "date-time" },
+          "initiatedBy": { "type": "string", "format": "uuid" },
+          "errorSummary": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "entityId": { "type": "string", "format": "uuid" },
+                "error": { "type": "string" }
+              }
+            }
+          }
+        },
+        "required": ["jobId", "tenantId", "totalEntities", "successfulClassifications", "failedClassifications", "completedAt"]
+      }
+    },
+    "schemas": {
+      "EventHeaders": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Unique identifier for this event"
+          },
+          "eventType": {
+            "type": "string",
+            "description": "Type of event being published"
+          },
+          "source": {
+            "type": "string",
+            "const": "taxonomy",
+            "description": "Source service generating the event"
+          },
+          "version": {
+            "type": "string",
+            "const": "1.0.0",
+            "description": "Event schema version"
+          },
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Correlation ID for tracking across services"
+          },
+          "tenantId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Tenant this event belongs to"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "User who triggered this event"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When this event was generated"
+          },
+          "schemaVersion": {
+            "type": "string",
+            "const": "1.0.0",
+            "description": "AsyncAPI schema version"
+          }
+        },
+        "required": ["eventId", "eventType", "source", "version", "correlationId", "tenantId", "timestamp"]
+      }
+    }
+  }
+}

@@ -1,0 +1,349 @@
+asyncapi: 3.0.0
+info:
+  title: Taxonomy Service Events
+  version: 1.0.0
+  description: Event specifications for taxonomy service operations
+  contact:
+    name: Eventzr Platform Team
+    email: platform@eventzr.com
+
+servers:
+  production:
+    host: events.eventzr.com
+    protocol: kafka
+    description: Production event bus
+  staging:
+    host: staging-events.eventzr.com
+    protocol: kafka
+    description: Staging event bus
+
+defaultContentType: application/json
+
+channels:
+  ez.data.taxonomy.updated:
+    description: Taxonomy structure updated
+    messages:
+      taxonomyUpdated:
+        $ref: '#/components/messages/TaxonomyUpdated'
+
+  ez.data.category.created:
+    description: Category created
+    messages:
+      categoryCreated:
+        $ref: '#/components/messages/CategoryCreated'
+
+  ez.data.category.updated:
+    description: Category updated
+    messages:
+      categoryUpdated:
+        $ref: '#/components/messages/CategoryUpdated'
+
+  ez.data.category.deleted:
+    description: Category deleted
+    messages:
+      categoryDeleted:
+        $ref: '#/components/messages/CategoryDeleted'
+
+  ez.data.classification.created:
+    description: Entity classified
+    messages:
+      classificationCreated:
+        $ref: '#/components/messages/ClassificationCreated'
+
+  ez.data.classification.updated:
+    description: Classification updated
+    messages:
+      classificationUpdated:
+        $ref: '#/components/messages/ClassificationUpdated'
+
+  ez.data.classification.bulk_completed:
+    description: Bulk classification completed
+    messages:
+      bulkClassificationCompleted:
+        $ref: '#/components/messages/BulkClassificationCompleted'
+
+operations:
+  publishTaxonomyUpdated:
+    action: send
+    channel:
+      $ref: '#/channels/ez.data.taxonomy.updated'
+    summary: Publish when taxonomy structure changes
+    
+  publishCategoryCreated:
+    action: send
+    channel:
+      $ref: '#/channels/ez.data.category.created'
+    summary: Publish when category is created
+    
+  publishCategoryUpdated:
+    action: send
+    channel:
+      $ref: '#/channels/ez.data.category.updated'
+    summary: Publish when category is updated
+    
+  publishCategoryDeleted:
+    action: send
+    channel:
+      $ref: '#/channels/ez.data.category.deleted'
+    summary: Publish when category is deleted
+    
+  publishClassificationCreated:
+    action: send
+    channel:
+      $ref: '#/channels/ez.data.classification.created'
+    summary: Publish when entity is classified
+    
+  publishClassificationUpdated:
+    action: send
+    channel:
+      $ref: '#/channels/ez.data.classification.updated'
+    summary: Publish when classification is updated
+    
+  publishBulkClassificationCompleted:
+    action: send
+    channel:
+      $ref: '#/channels/ez.data.classification.bulk_completed'
+    summary: Publish when bulk classification job completes
+
+components:
+  messages:
+    TaxonomyUpdated:
+      name: TaxonomyUpdated
+      title: Taxonomy Updated Event
+      summary: Published when taxonomy structure is modified
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/TaxonomyUpdatedPayload'
+
+    CategoryCreated:
+      name: CategoryCreated
+      title: Category Created Event
+      summary: Published when a new category is created
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/CategoryEventPayload'
+
+    CategoryUpdated:
+      name: CategoryUpdated
+      title: Category Updated Event
+      summary: Published when a category is modified
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/CategoryEventPayload'
+
+    CategoryDeleted:
+      name: CategoryDeleted
+      title: Category Deleted Event
+      summary: Published when a category is deleted
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/CategoryDeletedPayload'
+
+    ClassificationCreated:
+      name: ClassificationCreated
+      title: Classification Created Event
+      summary: Published when entity is classified
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/ClassificationEventPayload'
+
+    ClassificationUpdated:
+      name: ClassificationUpdated
+      title: Classification Updated Event
+      summary: Published when classification is modified
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/ClassificationEventPayload'
+
+    BulkClassificationCompleted:
+      name: BulkClassificationCompleted
+      title: Bulk Classification Completed Event
+      summary: Published when bulk classification job finishes
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/BulkClassificationCompletedPayload'
+
+  schemas:
+    EventMetadata:
+      type: object
+      properties:
+        eventId:
+          type: string
+          format: uuid
+        eventType:
+          type: string
+        source:
+          type: string
+          const: taxonomy
+        timestamp:
+          type: string
+          format: date-time
+        version:
+          type: string
+          const: "1.0.0"
+        correlationId:
+          type: string
+          format: uuid
+        tenantId:
+          type: string
+          format: uuid
+      required: [eventId, eventType, source, timestamp, version, tenantId]
+
+    TaxonomyUpdatedPayload:
+      type: object
+      properties:
+        metadata:
+          $ref: '#/components/schemas/EventMetadata'
+        data:
+          type: object
+          properties:
+            taxonomyId:
+              type: string
+              format: uuid
+            namespace:
+              type: string
+            entityType:
+              type: string
+            changeType:
+              type: string
+              enum: [structure_changed, status_changed, metadata_updated]
+            affectedCategories:
+              type: array
+              items:
+                type: string
+                format: uuid
+            changeDetails:
+              type: object
+          required: [taxonomyId, namespace, entityType, changeType]
+
+    CategoryEventPayload:
+      type: object
+      properties:
+        metadata:
+          $ref: '#/components/schemas/EventMetadata'
+        data:
+          type: object
+          properties:
+            categoryId:
+              type: string
+              format: uuid
+            taxonomyId:
+              type: string
+              format: uuid
+            namespace:
+              type: string
+            entityType:
+              type: string
+            parentId:
+              type: string
+              format: uuid
+              nullable: true
+            name:
+              type: string
+            slug:
+              type: string
+            level:
+              type: integer
+            path:
+              type: string
+            isLeaf:
+              type: boolean
+            aiGenerated:
+              type: boolean
+            previousValues:
+              type: object
+              description: Previous values for update events
+          required: [categoryId, taxonomyId, namespace, entityType, name, slug, level, path]
+
+    CategoryDeletedPayload:
+      type: object
+      properties:
+        metadata:
+          $ref: '#/components/schemas/EventMetadata'
+        data:
+          type: object
+          properties:
+            categoryId:
+              type: string
+              format: uuid
+            taxonomyId:
+              type: string
+              format: uuid
+            namespace:
+              type: string
+            entityType:
+              type: string
+            name:
+              type: string
+            path:
+              type: string
+            affectedChildren:
+              type: array
+              items:
+                type: string
+                format: uuid
+            affectedClassifications:
+              type: integer
+          required: [categoryId, taxonomyId, namespace, entityType, name, path]
+
+    ClassificationEventPayload:
+      type: object
+      properties:
+        metadata:
+          $ref: '#/components/schemas/EventMetadata'
+        data:
+          type: object
+          properties:
+            classificationId:
+              type: string
+              format: uuid
+            entityType:
+              type: string
+            entityId:
+              type: string
+              format: uuid
+            categoryId:
+              type: string
+              format: uuid
+            confidenceScore:
+              type: number
+              minimum: 0
+              maximum: 1
+            assignedBy:
+              type: string
+              enum: [system, user, ai]
+            status:
+              type: string
+              enum: [pending, confirmed, rejected]
+            previousValues:
+              type: object
+              description: Previous values for update events
+          required: [classificationId, entityType, entityId, categoryId, confidenceScore, assignedBy, status]
+
+    BulkClassificationCompletedPayload:
+      type: object
+      properties:
+        metadata:
+          $ref: '#/components/schemas/EventMetadata'
+        data:
+          type: object
+          properties:
+            jobId:
+              type: string
+              format: uuid
+            entityType:
+              type: string
+            totalEntities:
+              type: integer
+            processedEntities:
+              type: integer
+            successfulClassifications:
+              type: integer
+            failedClassifications:
+              type: integer
+            averageConfidence:
+              type: number
+            duration:
+              type: integer
+              description: Duration in milliseconds
+          required: [jobId, entityType, totalEntities, processedEntities, successfulClassifications, failedClassifications]

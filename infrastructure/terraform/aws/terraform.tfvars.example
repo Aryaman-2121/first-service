@@ -1,0 +1,78 @@
+# Copyright (c) 2025 Eventful India Marketing Services, India
+# Terraform Variables Example - Taxonomy Service
+# Copy to terraform.tfvars and customize for your environment
+
+# Environment Configuration
+environment = "development"  # Options: development, staging, production
+aws_region  = "us-east-1"   # Primary region
+
+# Database Configuration (Registry: PostgreSQL Aurora Cluster 2)
+db_instance_class        = "db.t4g.medium"
+db_allocated_storage     = 20
+db_max_allocated_storage = 1000
+backup_retention_days    = 7
+
+# Cache Configuration (Registry: 300s TTL)
+redis_node_type = "cache.t4g.micro" 
+redis_auth_token = "your-redis-auth-token-here"  # Generate strong token
+
+# Lambda Configuration
+lambda_memory  = 1024
+lambda_timeout = 30
+
+# Security Configuration
+enable_deletion_protection = false  # Set to true for production
+enable_enhanced_monitoring = true
+
+# Performance Configuration
+enable_opensearch    = true
+enable_redis_cluster = false  # Set to true for production
+enable_multi_az      = false  # Set to true for production
+
+# Cost Optimization
+enable_spot_instances = true   # Only for development
+auto_pause           = true    # Only for development
+
+# Monitoring Configuration  
+monitoring_interval = 60
+
+# Feature Flags
+enable_opensearch = true
+
+# Network Configuration (Optional - uses data sources if not specified)
+# vpc_id = "vpc-xxxxxxxxx"
+# private_subnet_ids = ["subnet-xxxxxxxxx", "subnet-yyyyyyyyy"]
+# database_subnet_ids = ["subnet-aaaaaaaa", "subnet-bbbbbbbb"]
+
+# Registry Validation (DO NOT MODIFY - Registry locked values)
+service_name     = "taxonomy"  # IMMUTABLE
+service_port     = 3201        # IMMUTABLE  
+service_category = "data"      # IMMUTABLE
+rate_limit_rpm   = 600         # IMMUTABLE
+
+# Environment-Specific Examples:
+
+# DEVELOPMENT ENVIRONMENT
+# environment = "development"
+# db_instance_class = "db.t4g.medium"
+# redis_node_type = "cache.t4g.micro"
+# enable_deletion_protection = false
+# backup_retention_days = 7
+# auto_pause = true
+
+# STAGING ENVIRONMENT  
+# environment = "staging"
+# db_instance_class = "db.r6g.large"
+# redis_node_type = "cache.r6g.large"
+# enable_deletion_protection = false
+# backup_retention_days = 14
+# enable_multi_az = true
+
+# PRODUCTION ENVIRONMENT
+# environment = "production"
+# db_instance_class = "db.r6g.large"
+# redis_node_type = "cache.r6g.large"  
+# enable_deletion_protection = true
+# backup_retention_days = 30
+# enable_multi_az = true
+# enable_redis_cluster = true

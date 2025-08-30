@@ -1,0 +1,90 @@
+# Copyright (c) 2025 Eventful India Marketing Services, India
+# Production Docker Compose - Taxonomy Service
+# Service: taxonomy (3201) - Production deployment template
+
+version: '3.8'
+
+services:
+  taxonomy:
+    build:
+      context: ../../..
+      dockerfile: infrastructure/ci-cd/docker/Dockerfile
+      target: production
+    container_name: taxonomy-production
+    ports:
+      - "3201:3201"
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=${DATABASE_URL}
+      - REDIS_URL=${REDIS_URL}
+      - OPENSEARCH_ENDPOINT=${OPENSEARCH_ENDPOINT}
+      - AUTH_SERVICE_URL=https://api.eventzr.com/v1/auth
+      - AUDIT_SERVICE_URL=https://api.eventzr.com/v1/audit
+      - MASTERDATA_SERVICE_URL=https://api.eventzr.com/v1/masterdata
+      - API_GATEWAY_URL=https://api.eventzr.com
+      - SERVICE_NAME=taxonomy
+      - SERVICE_PORT=3201
+      
+      # Production security
+      - JWT_SECRET=${JWT_SECRET}
+      - DB_ENCRYPTION_KEY=${DB_ENCRYPTION_KEY}
+      - REDIS_AUTH_TOKEN=${REDIS_AUTH_TOKEN}
+      
+      # Monitoring
+      - NEW_RELIC_LICENSE_KEY=${NEW_RELIC_LICENSE_KEY}
+      - DATADOG_API_KEY=${DATADOG_API_KEY}
+      
+      # Performance tuning
+      - NODE_OPTIONS=--max-old-space-size=1024
+      - UV_THREADPOOL_SIZE=128
+    
+    deploy:
+      replicas: 3
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+      update_config:
+        parallelism: 1
+        delay: 30s
+        failure_action: rollback
+        monitor: 60s
+        order: start-first
+      rollback_config:
+        parallelism: 1
+        delay: 10s
+        failure_action: pause
+        monitor: 30s
+        order: stop-first
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 1024M
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+    
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3201/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    
+    networks:
+      - eventzr-production
+      - monitoring
+
+networks:
+  eventzr-production:
+    external: true
+    name: eventzr-production
+  monitoring:
+    external: true
+    name: monitoring-stack

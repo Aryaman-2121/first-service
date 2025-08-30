@@ -1,0 +1,399 @@
+# Taxonomy Service GraphQL Schema
+# Port: 3201
+# Version: 1.0.0
+
+scalar DateTime
+scalar UUID
+scalar JSON
+
+type Query {
+  # Namespace operations
+  namespaces(includeeCounts: Boolean = false): [Namespace!]!
+  
+  # Taxonomy operations  
+  taxonomy(namespace: String!, entityType: String!): Taxonomy
+  taxonomies(namespace: String!, status: TaxonomyStatus = ACTIVE): [Taxonomy!]!
+  
+  # Category operations
+  category(id: UUID!): CategoryDetail
+  categories(
+    namespace: String,
+    entityType: String,
+    parentId: UUID,
+    level: Int,
+    search: String,
+    limit: Int = 20,
+    offset: Int = 0
+  ): CategoriesConnection!
+  
+  # Tree operations
+  taxonomyTree(
+    namespace: String!,
+    entityType: String!,
+    maxDepth: Int = 6,
+    includeCounts: Boolean = false
+  ): TaxonomyTree
+  
+  # Classification operations
+  entityClassifications(
+    entityType: String!,
+    entityId: UUID!,
+    includeSuggestions: Boolean = false
+  ): [Classification!]!
+  
+  classificationSuggestions(
+    entityType: String!,
+    entityId: UUID!,
+    limit: Int = 5,
+    confidenceThreshold: Float = 0.7
+  ): [ClassificationSuggestion!]!
+  
+  # Search operations
+  searchCategories(
+    query: String!,
+    namespace: String,
+    entityType: String,
+    limit: Int = 20,
+    offset: Int = 0
+  ): CategoriesConnection!
+}
+
+type Mutation {
+  # Category management (Admin/SuperAdmin only)
+  createCategory(input: CreateCategoryInput!): CategoryMutationResponse!
+  updateCategory(id: UUID!, input: UpdateCategoryInput!): CategoryMutationResponse!
+  deleteCategory(id: UUID!): MutationResponse!
+  
+  # Taxonomy management (SuperAdmin only)
+  createTaxonomy(input: CreateTaxonomyInput!): TaxonomyMutationResponse!
+  updateTaxonomy(id: UUID!, input: UpdateTaxonomyInput!): TaxonomyMutationResponse!
+  
+  # Classification operations
+  classifyEntity(input: ClassifyEntityInput!): ClassificationMutationResponse!
+  classifyEntitiesBulk(input: BulkClassifyInput!): BulkClassificationMutationResponse!
+  updateEntityClassifications(
+    entityType: String!,
+    entityId: UUID!,
+    input: UpdateClassificationsInput!
+  ): ClassificationMutationResponse!
+  
+  # Admin operations
+  importTaxonomy(namespace: String!, input: ImportTaxonomyInput!): ImportJobResponse!
+  mergeDuplicateCategories(categoryIds: [UUID!]!, targetId: UUID!): MutationResponse!
+}
+
+# Core Types
+type Namespace {
+  name: String!
+  description: String
+  type: NamespaceType!
+  editable: Boolean!
+  taxonomyCount: Int
+  categoryCount: Int
+}
+
+type Taxonomy {
+  id: UUID!
+  tenantId: UUID!
+  namespace: String!
+  entityType: String!
+  name: String!
+  description: String
+  version: Int!
+  status: TaxonomyStatus!
+  metadata: JSON
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  createdBy: UUID
+  updatedBy: UUID
+  
+  # Relationships
+  categories: [Category!]!
+  totalCategories: Int!
+}
+
+type Category {
+  id: UUID!
+  tenantId: UUID!
+  taxonomyId: UUID!
+  parentId: UUID
+  name: String!
+  slug: String!
+  description: String
+  level: Int!
+  path: String!
+  sortOrder: Int!
+  isLeaf: Boolean!
+  metadata: JSON
+  aiGenerated: Boolean!
+  confidenceScore: Float
+  iconUrl: String
+  color: String
+  synonyms: [String!]!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  
+  # Computed fields
+  taxonomy: Taxonomy!
+  parent: Category
+  children: [Category!]!
+  breadcrumb: [Category!]!
+  entityCount: Int!
+  usageStats: CategoryUsageStats
+}
+
+type CategoryDetail {
+  category: Category!
+  children: [Category!]!
+  breadcrumb: [Category!]!
+  relatedCategories: [Category!]!
+  entityCount: Int!
+  usageStats: CategoryUsageStats!
+}
+
+type CategoryUsageStats {
+  totalClassifications: Int!
+  last30Days: Int!
+  trendingScore: Float!
+  topEntityTypes: [EntityTypeCount!]!
+}
+
+type EntityTypeCount {
+  entityType: String!
+  count: Int!
+}
+
+type Classification {
+  id: UUID!
+  tenantId: UUID!
+  entityType: String!
+  entityId: UUID!
+  categoryId: UUID!
+  confidenceScore: Float!
+  assignedBy: ClassificationSource!
+  assignmentContext: JSON
+  status: ClassificationStatus!
+  expiresAt: DateTime
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  
+  # Relationships
+  category: Category!
+}
+
+type ClassificationSuggestion {
+  category: Category!
+  confidenceScore: Float!
+  reasoning: String!
+  source: SuggestionSource!
+}
+
+type TaxonomyTree {
+  taxonomy: Taxonomy!
+  rootCategories: [CategoryNode!]!
+  totalCategories: Int!
+  maxDepth: Int!
+  lastUpdated: DateTime!
+}
+
+type CategoryNode {
+  category: Category!
+  children: [CategoryNode!]!
+  entityCount: Int!
+  hasChildren: Boolean!
+}
+
+# Connection Types
+type CategoriesConnection {
+  edges: [CategoryEdge!]!
+  pageInfo: PageInfo!
+  totalCount: Int!
+}
+
+type CategoryEdge {
+  node: Category!
+  cursor: String!
+}
+
+type PageInfo {
+  hasNextPage: Boolean!
+  hasPreviousPage: Boolean!
+  startCursor: String
+  endCursor: String
+}
+
+# Enums
+enum NamespaceType {
+  CORE
+  APP
+  SYSTEM
+  TENANT
+  MARKETPLACE
+}
+
+enum TaxonomyStatus {
+  DRAFT
+  ACTIVE
+  DEPRECATED
+  ARCHIVED
+}
+
+enum ClassificationSource {
+  SYSTEM
+  USER
+  AI
+}
+
+enum ClassificationStatus {
+  PENDING
+  CONFIRMED
+  REJECTED
+}
+
+enum SuggestionSource {
+  CONTENT
+  METADATA
+  SIMILARITY
+  ML_MODEL
+}
+
+# Input Types
+input CreateTaxonomyInput {
+  namespace: String!
+  entityType: String!
+  name: String!
+  description: String
+  metadata: JSON
+}
+
+input UpdateTaxonomyInput {
+  name: String
+  description: String
+  status: TaxonomyStatus
+  metadata: JSON
+}
+
+input CreateCategoryInput {
+  taxonomyId: UUID!
+  parentId: UUID
+  name: String!
+  description: String
+  sortOrder: Int = 0
+  metadata: JSON
+  iconUrl: String
+  color: String
+  synonyms: [String!]
+}
+
+input UpdateCategoryInput {
+  name: String
+  description: String
+  sortOrder: Int
+  metadata: JSON
+  iconUrl: String
+  color: String
+  synonyms: [String!]
+}
+
+input ClassifyEntityInput {
+  entityType: String!
+  entityId: UUID!
+  categoryIds: [UUID!]
+  useAI: Boolean = true
+  context: JSON
+}
+
+input BulkClassifyInput {
+  entityType: String!
+  entities: [BulkClassifyEntityInput!]!
+  useAI: Boolean = true
+}
+
+input BulkClassifyEntityInput {
+  entityId: UUID!
+  categoryIds: [UUID!]
+  context: JSON
+}
+
+input UpdateClassificationsInput {
+  categoryIds: [UUID!]
+  removeCategoryIds: [UUID!]
+}
+
+input ImportTaxonomyInput {
+  file: Upload!
+  format: ImportFormat!
+  mapping: JSON
+}
+
+enum ImportFormat {
+  CSV
+  JSON
+  XML
+}
+
+# Response Types
+type MutationResponse {
+  success: Boolean!
+  message: String
+  errors: [String!]
+}
+
+type TaxonomyMutationResponse {
+  success: Boolean!
+  message: String
+  data: Taxonomy
+  errors: [String!]
+}
+
+type CategoryMutationResponse {
+  success: Boolean!
+  message: String
+  data: Category
+  errors: [String!]
+}
+
+type ClassificationMutationResponse {
+  success: Boolean!
+  message: String
+  data: [Classification!]
+  errors: [String!]
+}
+
+type BulkClassificationMutationResponse {
+  success: Boolean!
+  message: String
+  data: BulkClassificationResult
+  errors: [String!]
+}
+
+type BulkClassificationResult {
+  processed: Int!
+  succeeded: Int!
+  failed: Int!
+  results: [ClassificationResult!]!
+}
+
+type ClassificationResult {
+  entityId: UUID!
+  status: String!
+  classifications: [Classification!]!
+  suggestions: [ClassificationSuggestion!]!
+  errors: [String!]!
+}
+
+type ImportJobResponse {
+  success: Boolean!
+  message: String
+  data: ImportJob
+  errors: [String!]
+}
+
+type ImportJob {
+  jobId: UUID!
+  status: String!
+  totalRecords: Int!
+  processedRecords: Int!
+  estimatedDuration: Int!
+  createdAt: DateTime!
+}

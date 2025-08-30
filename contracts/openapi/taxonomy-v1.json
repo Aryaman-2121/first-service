@@ -1,0 +1,1204 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Taxonomy Service API",
+    "description": "Entity-specific taxonomies and categorization system for events, venues, and content across the platform. Provides hierarchical classification, tagging, and semantic relationships enabling intelligent search, discovery, and recommendation features.",
+    "version": "1.0.0",
+    "contact": {
+      "name": "Eventzr Platform Team",
+      "url": "https://docs.eventzr.com",
+      "email": "platform@eventzr.com"
+    },
+    "license": {
+      "name": "Proprietary",
+      "url": "https://eventzr.com/license"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://api.eventzr.com/v1/taxonomy",
+      "description": "Production server"
+    },
+    {
+      "url": "https://staging-api.eventzr.com/v1/taxonomy",
+      "description": "Staging server"
+    },
+    {
+      "url": "http://localhost:3201/v1/taxonomy",
+      "description": "Development server"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Service health check",
+        "operationId": "getHealth",
+        "tags": ["Health"],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Service is healthy",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/namespaces": {
+      "get": {
+        "summary": "List all available namespaces",
+        "operationId": "listNamespaces",
+        "tags": ["Namespaces"],
+        "security": [],
+        "parameters": [
+          {
+            "name": "include_counts",
+            "in": "query",
+            "schema": { "type": "boolean", "default": false },
+            "description": "Include taxonomy counts per namespace"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of namespaces",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean", "example": true },
+                    "data": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/Namespace" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/namespaces/{namespace}/taxonomies": {
+      "get": {
+        "summary": "List taxonomies in namespace",
+        "operationId": "listTaxonomies",
+        "tags": ["Taxonomies"],
+        "security": [],
+        "parameters": [
+          {
+            "name": "namespace",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "Namespace identifier (core, app, system, tenant, marketplace)"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": { 
+              "type": "string", 
+              "enum": ["draft", "active", "deprecated", "archived"],
+              "default": "active"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of taxonomies",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/Taxonomy" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/categories": {
+      "get": {
+        "summary": "Search categories across taxonomies",
+        "operationId": "searchCategories", 
+        "tags": ["Categories"],
+        "security": [],
+        "parameters": [
+          {
+            "name": "namespace",
+            "in": "query",
+            "schema": { "type": "string" },
+            "description": "Filter by namespace"
+          },
+          {
+            "name": "entity_type", 
+            "in": "query",
+            "schema": { "type": "string" },
+            "description": "Filter by entity type"
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": { "type": "string" },
+            "description": "Search query"
+          },
+          {
+            "name": "parent_id",
+            "in": "query", 
+            "schema": { "type": "string", "format": "uuid" },
+            "description": "Filter by parent category"
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "schema": { "type": "integer", "minimum": 0, "maximum": 8 },
+            "description": "Filter by hierarchy level"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 }
+          },
+          {
+            "name": "offset",
+            "in": "query", 
+            "schema": { "type": "integer", "minimum": 0, "default": 0 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Categories found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/Category" }
+                    },
+                    "pagination": { "$ref": "#/components/schemas/Pagination" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create new category",
+        "operationId": "createCategory",
+        "tags": ["Categories"],
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateCategoryDto" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Category created successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": { "$ref": "#/components/schemas/Category" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/ValidationError" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/categories/{id}": {
+      "get": {
+        "summary": "Get category by ID",
+        "operationId": "getCategoryById",
+        "tags": ["Categories"],
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "include_children",
+            "in": "query",
+            "schema": { "type": "boolean", "default": false }
+          },
+          {
+            "name": "include_breadcrumb",
+            "in": "query", 
+            "schema": { "type": "boolean", "default": false }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Category details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object", 
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": { "$ref": "#/components/schemas/CategoryDetail" }
+                  }
+                }
+              }
+            }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "put": {
+        "summary": "Update category",
+        "operationId": "updateCategory",
+        "tags": ["Categories"],
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdateCategoryDto" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Category updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": { "$ref": "#/components/schemas/Category" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/ValidationError" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "delete": {
+        "summary": "Delete category",
+        "operationId": "deleteCategory",
+        "tags": ["Categories"],
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "204": { "description": "Category deleted successfully" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
+    },
+    "/{namespace}/{entity_type}/tree": {
+      "get": {
+        "summary": "Get complete taxonomy tree",
+        "operationId": "getTaxonomyTree",
+        "tags": ["Trees"],
+        "security": [],
+        "parameters": [
+          {
+            "name": "namespace",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "entity_type",
+            "in": "path", 
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "max_depth",
+            "in": "query",
+            "schema": { "type": "integer", "minimum": 1, "maximum": 8, "default": 6 }
+          },
+          {
+            "name": "include_counts",
+            "in": "query",
+            "schema": { "type": "boolean", "default": false }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Taxonomy tree",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": { "$ref": "#/components/schemas/TaxonomyTree" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/classify": {
+      "post": {
+        "summary": "Classify single entity",
+        "operationId": "classifyEntity",
+        "tags": ["Classification"],
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ClassifyEntityDto" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Classification result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": { "$ref": "#/components/schemas/ClassificationResult" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/ValidationError" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/classify/bulk": {
+      "post": {
+        "summary": "Classify multiple entities",
+        "operationId": "classifyBulk",
+        "tags": ["Classification"],
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/BulkClassifyDto" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Bulk classification results",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "processed": { "type": "integer" },
+                        "succeeded": { "type": "integer" },
+                        "failed": { "type": "integer" },
+                        "results": {
+                          "type": "array",
+                          "items": { "$ref": "#/components/schemas/ClassificationResult" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/ValidationError" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/classifications/{entity_type}/{entity_id}": {
+      "get": {
+        "summary": "Get entity classifications",
+        "operationId": "getEntityClassifications",
+        "tags": ["Classifications"],
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "entity_type",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "entity_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "include_suggestions",
+            "in": "query",
+            "schema": { "type": "boolean", "default": false }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Entity classifications",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/Classification" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "put": {
+        "summary": "Update entity classifications",
+        "operationId": "updateEntityClassifications",
+        "tags": ["Classifications"],
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "entity_type",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "entity_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/UpdateClassificationsDto" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Classifications updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/Classification" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/ValidationError" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/classifications/suggestions/{entity_type}/{entity_id}": {
+      "get": {
+        "summary": "Get AI classification suggestions",
+        "operationId": "getClassificationSuggestions",
+        "tags": ["AI Classification"],
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "entity_type",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "entity_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": { "type": "integer", "minimum": 1, "maximum": 20, "default": 5 }
+          },
+          {
+            "name": "confidence_threshold",
+            "in": "query",
+            "schema": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.7 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "AI classification suggestions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/ClassificationSuggestion" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/admin/taxonomies": {
+      "post": {
+        "summary": "Create taxonomy (Admin only)",
+        "operationId": "createTaxonomy",
+        "tags": ["Admin"],
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateTaxonomyDto" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Taxonomy created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": { "$ref": "#/components/schemas/Taxonomy" }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/ValidationError" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/admin/import/{namespace}": {
+      "post": {
+        "summary": "Import taxonomy from external source",
+        "operationId": "importTaxonomy",
+        "tags": ["Admin"],
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          {
+            "name": "namespace",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "CSV or JSON file containing taxonomy data"
+                  },
+                  "format": {
+                    "type": "string",
+                    "enum": ["csv", "json"],
+                    "default": "csv"
+                  },
+                  "mapping": {
+                    "type": "object",
+                    "description": "Field mapping configuration"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Import job started",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": { "type": "boolean" },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "job_id": { "type": "string" },
+                        "estimated_duration": { "type": "integer" },
+                        "total_records": { "type": "integer" }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/ValidationError" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "HealthResponse": {
+        "type": "object",
+        "properties": {
+          "status": { "type": "string", "enum": ["healthy", "degraded", "unhealthy"] },
+          "timestamp": { "type": "string", "format": "date-time" },
+          "version": { "type": "string" },
+          "checks": {
+            "type": "object",
+            "properties": {
+              "database": { "type": "string", "enum": ["healthy", "degraded", "unhealthy"] },
+              "cache": { "type": "string", "enum": ["healthy", "degraded", "unhealthy"] },
+              "search": { "type": "string", "enum": ["healthy", "degraded", "unhealthy"] },
+              "dependencies": { "type": "string", "enum": ["healthy", "degraded", "unhealthy"] }
+            }
+          }
+        }
+      },
+      "Namespace": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "example": "core" },
+          "description": { "type": "string", "example": "Core platform taxonomies" },
+          "type": { "type": "string", "enum": ["core", "app", "system", "tenant", "marketplace"] },
+          "editable": { "type": "boolean", "example": false },
+          "taxonomy_count": { "type": "integer", "example": 15 },
+          "category_count": { "type": "integer", "example": 245 }
+        }
+      },
+      "Taxonomy": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "tenant_id": { "type": "string", "format": "uuid" },
+          "namespace": { "type": "string", "example": "core" },
+          "entity_type": { "type": "string", "example": "event" },
+          "name": { "type": "string", "example": "Event Types" },
+          "description": { "type": "string" },
+          "version": { "type": "integer", "example": 1 },
+          "status": { "type": "string", "enum": ["draft", "active", "deprecated", "archived"] },
+          "metadata": { "type": "object" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" },
+          "created_by": { "type": "string", "format": "uuid" },
+          "updated_by": { "type": "string", "format": "uuid" }
+        },
+        "required": ["id", "tenant_id", "namespace", "entity_type", "name", "status"]
+      },
+      "Category": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "tenant_id": { "type": "string", "format": "uuid" },
+          "taxonomy_id": { "type": "string", "format": "uuid" },
+          "parent_id": { "type": "string", "format": "uuid", "nullable": true },
+          "name": { "type": "string", "example": "Music Festival" },
+          "slug": { "type": "string", "example": "music-festival" },
+          "description": { "type": "string" },
+          "level": { "type": "integer", "minimum": 0, "maximum": 8 },
+          "path": { "type": "string", "example": "/events/festivals/music" },
+          "sort_order": { "type": "integer", "default": 0 },
+          "is_leaf": { "type": "boolean" },
+          "metadata": { "type": "object" },
+          "ai_generated": { "type": "boolean", "default": false },
+          "confidence_score": { "type": "number", "minimum": 0, "maximum": 1 },
+          "icon_url": { "type": "string", "format": "uri" },
+          "color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "synonyms": {
+            "type": "array",
+            "items": { "type": "string" },
+            "maxItems": 20
+          },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" }
+        },
+        "required": ["id", "tenant_id", "taxonomy_id", "name", "slug", "level", "path"]
+      },
+      "CategoryDetail": {
+        "allOf": [
+          { "$ref": "#/components/schemas/Category" },
+          {
+            "type": "object",
+            "properties": {
+              "children": {
+                "type": "array",
+                "items": { "$ref": "#/components/schemas/Category" }
+              },
+              "breadcrumb": {
+                "type": "array",
+                "items": { "$ref": "#/components/schemas/Category" }
+              },
+              "entity_count": { "type": "integer" },
+              "usage_stats": {
+                "type": "object",
+                "properties": {
+                  "total_classifications": { "type": "integer" },
+                  "last_30_days": { "type": "integer" },
+                  "trending_score": { "type": "number" }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "Classification": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "tenant_id": { "type": "string", "format": "uuid" },
+          "entity_type": { "type": "string" },
+          "entity_id": { "type": "string", "format": "uuid" },
+          "category_id": { "type": "string", "format": "uuid" },
+          "confidence_score": { "type": "number", "minimum": 0, "maximum": 1 },
+          "assigned_by": { "type": "string", "enum": ["system", "user", "ai"] },
+          "assignment_context": { "type": "object" },
+          "status": { "type": "string", "enum": ["pending", "confirmed", "rejected"] },
+          "expires_at": { "type": "string", "format": "date-time", "nullable": true },
+          "created_at": { "type": "string", "format": "date-time" },
+          "updated_at": { "type": "string", "format": "date-time" },
+          "category": { "$ref": "#/components/schemas/Category" }
+        },
+        "required": ["id", "tenant_id", "entity_type", "entity_id", "category_id", "confidence_score", "assigned_by"]
+      },
+      "TaxonomyTree": {
+        "type": "object",
+        "properties": {
+          "taxonomy": { "$ref": "#/components/schemas/Taxonomy" },
+          "root_categories": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/CategoryNode" }
+          },
+          "total_categories": { "type": "integer" },
+          "max_depth": { "type": "integer" },
+          "last_updated": { "type": "string", "format": "date-time" }
+        }
+      },
+      "CategoryNode": {
+        "type": "object",
+        "properties": {
+          "category": { "$ref": "#/components/schemas/Category" },
+          "children": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/CategoryNode" }
+          },
+          "entity_count": { "type": "integer" },
+          "has_children": { "type": "boolean" }
+        }
+      },
+      "CreateCategoryDto": {
+        "type": "object",
+        "properties": {
+          "taxonomy_id": { "type": "string", "format": "uuid" },
+          "parent_id": { "type": "string", "format": "uuid", "nullable": true },
+          "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "description": { "type": "string", "maxLength": 500 },
+          "sort_order": { "type": "integer", "default": 0 },
+          "metadata": { "type": "object" },
+          "icon_url": { "type": "string", "format": "uri" },
+          "color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "synonyms": {
+            "type": "array",
+            "items": { "type": "string" },
+            "maxItems": 20
+          }
+        },
+        "required": ["taxonomy_id", "name"]
+      },
+      "UpdateCategoryDto": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "description": { "type": "string", "maxLength": 500 },
+          "sort_order": { "type": "integer" },
+          "metadata": { "type": "object" },
+          "icon_url": { "type": "string", "format": "uri" },
+          "color": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+          "synonyms": {
+            "type": "array",
+            "items": { "type": "string" },
+            "maxItems": 20
+          }
+        }
+      },
+      "CreateTaxonomyDto": {
+        "type": "object",
+        "properties": {
+          "namespace": { "type": "string" },
+          "entity_type": { "type": "string" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "description": { "type": "string", "maxLength": 500 },
+          "metadata": { "type": "object" }
+        },
+        "required": ["namespace", "entity_type", "name"]
+      },
+      "ClassifyEntityDto": {
+        "type": "object",
+        "properties": {
+          "entity_type": { "type": "string" },
+          "entity_id": { "type": "string", "format": "uuid" },
+          "category_ids": {
+            "type": "array",
+            "items": { "type": "string", "format": "uuid" },
+            "minItems": 1,
+            "maxItems": 10
+          },
+          "use_ai": { "type": "boolean", "default": true },
+          "context": { "type": "object" }
+        },
+        "required": ["entity_type", "entity_id"]
+      },
+      "BulkClassifyDto": {
+        "type": "object",
+        "properties": {
+          "entity_type": { "type": "string" },
+          "entities": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "entity_id": { "type": "string", "format": "uuid" },
+                "category_ids": {
+                  "type": "array",
+                  "items": { "type": "string", "format": "uuid" }
+                },
+                "context": { "type": "object" }
+              },
+              "required": ["entity_id"]
+            },
+            "minItems": 1,
+            "maxItems": 100
+          },
+          "use_ai": { "type": "boolean", "default": true }
+        },
+        "required": ["entity_type", "entities"]
+      },
+      "UpdateClassificationsDto": {
+        "type": "object",
+        "properties": {
+          "category_ids": {
+            "type": "array",
+            "items": { "type": "string", "format": "uuid" },
+            "maxItems": 10
+          },
+          "remove_category_ids": {
+            "type": "array",
+            "items": { "type": "string", "format": "uuid" }
+          }
+        }
+      },
+      "ClassificationResult": {
+        "type": "object",
+        "properties": {
+          "entity_id": { "type": "string", "format": "uuid" },
+          "status": { "type": "string", "enum": ["success", "failed", "partial"] },
+          "classifications": {
+            "type": "array",
+            "items": { "$ref": "#/components/schemas/Classification" }
+          },
+          "suggestions": {
+            "type": "array", 
+            "items": { "$ref": "#/components/schemas/ClassificationSuggestion" }
+          },
+          "errors": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      },
+      "ClassificationSuggestion": {
+        "type": "object",
+        "properties": {
+          "category": { "$ref": "#/components/schemas/Category" },
+          "confidence_score": { "type": "number", "minimum": 0, "maximum": 1 },
+          "reasoning": { "type": "string" },
+          "source": { "type": "string", "enum": ["content", "metadata", "similarity", "ml_model"] }
+        }
+      },
+      "Pagination": {
+        "type": "object",
+        "properties": {
+          "total": { "type": "integer" },
+          "count": { "type": "integer" },
+          "per_page": { "type": "integer" },
+          "current_page": { "type": "integer" },
+          "total_pages": { "type": "integer" },
+          "has_more": { "type": "boolean" }
+        }
+      },
+      "StandardError": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "example": false },
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": { "type": "string" },
+              "message": { "type": "string" },
+              "details": { "type": "object" },
+              "correlation_id": { "type": "string" },
+              "timestamp": { "type": "string", "format": "date-time" }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "ValidationError": {
+        "description": "Validation error",
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                { "$ref": "#/components/schemas/StandardError" },
+                {
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": { "enum": ["VALIDATION_FAILED"] },
+                        "details": {
+                          "type": "object",
+                          "properties": {
+                            "field_errors": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "field": { "type": "string" },
+                                  "message": { "type": "string" },
+                                  "value": {}
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "Authentication required",
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                { "$ref": "#/components/schemas/StandardError" },
+                {
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": { "enum": ["UNAUTHORIZED"] }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "Access forbidden",
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                { "$ref": "#/components/schemas/StandardError" },
+                {
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": { "enum": ["FORBIDDEN"] }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Resource not found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                { "$ref": "#/components/schemas/StandardError" },
+                {
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": { "enum": ["NOT_FOUND"] }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "Conflict": {
+        "description": "Resource conflict",
+        "content": {
+          "application/json": {
+            "schema": {
+              "allOf": [
+                { "$ref": "#/components/schemas/StandardError" },
+                {
+                  "properties": {
+                    "error": {
+                      "properties": {
+                        "code": { "enum": ["CONFLICT"] }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Health",
+      "description": "Service health and status endpoints"
+    },
+    {
+      "name": "Namespaces",
+      "description": "Namespace management operations"
+    },
+    {
+      "name": "Taxonomies",
+      "description": "Taxonomy definition operations"
+    },
+    {
+      "name": "Categories", 
+      "description": "Category management operations"
+    },
+    {
+      "name": "Trees",
+      "description": "Taxonomy tree operations"
+    },
+    {
+      "name": "Classification",
+      "description": "Entity classification operations"
+    },
+    {
+      "name": "Classifications",
+      "description": "Classification management operations"
+    },
+    {
+      "name": "AI Classification",
+      "description": "AI-powered classification features"
+    },
+    {
+      "name": "Admin",
+      "description": "Administrative operations (SuperAdmin only)"
+    }
+  ]
+}

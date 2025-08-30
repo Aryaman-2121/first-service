@@ -1,0 +1,13 @@
+{
+  "name": "@eventzr/taxonomy",
+  "version": "1.0.0",
+  "description": "Entity-specific taxonomies and categorization system for events, venues, and content across the Eventzr platform",
+  "scripts": {
+    "setup": "./scripts/setup-dev.sh",
+    "dev": "make dev",
+    "test": "./scripts/test.sh",
+    "build": "npm run build:backend && npm run build:frontend",
+    "deploy:staging": "./scripts/deploy.sh staging",
+    "deploy:production": "./scripts/deploy.sh production"
+  }
+}

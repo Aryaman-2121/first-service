@@ -1,0 +1,273 @@
+// Taxonomy Service Prisma Schema
+// Service: taxonomy (3201)
+// Generated: 2025-08-27T12:00:00Z  
+// Database: PostgreSQL 15.x (Cluster 2)
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+generator erd {
+  provider = "prisma-erd-generator"
+  output   = "../docs/database-erd.svg"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Namespace model
+model Namespace {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String   @unique @db.VarChar(50)
+  description String?
+  type        NamespaceType
+  editable    Boolean  @default(false)
+  metadata    Json     @default("{}")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz
+  version     Int      @default(1)
+  createdBy   String?  @map("created_by") @db.Uuid
+  updatedBy   String?  @map("updated_by") @db.Uuid
+
+  // Relations
+  taxonomies Taxonomy[]
+
+  @@map("namespaces")
+}
+
+// Taxonomy model
+model Taxonomy {
+  id         String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId   String          @map("tenant_id") @db.Uuid  
+  namespace  String          @db.VarChar(50)
+  entityType String          @map("entity_type") @db.VarChar(100)
+  name       String          @db.VarChar(100)
+  description String?
+  status     TaxonomyStatus  @default(DRAFT)
+  metadata   Json            @default("{}")
+  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime        @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt  DateTime?       @map("deleted_at") @db.Timestamptz
+  version    Int             @default(1)
+  createdBy  String?         @map("created_by") @db.Uuid
+  updatedBy  String?         @map("updated_by") @db.Uuid
+
+  // Relations
+  namespaceRef Namespace @relation(fields: [namespace], references: [name])
+  categories   Category[]
+  healthMetrics TaxonomyHealthMetric[]
+
+  // Indexes and constraints
+  @@unique([tenantId, namespace, entityType], name: "uk_taxonomies_namespace_entity_type")
+  @@index([tenantId], name: "idx_taxonomies_tenant_id")
+  @@index([namespace], name: "idx_taxonomies_namespace")
+  @@index([entityType], name: "idx_taxonomies_entity_type")
+  @@index([status], name: "idx_taxonomies_status")
+  @@index([createdAt], name: "idx_taxonomies_created_at")
+  @@index([tenantId, namespace, entityType], name: "idx_taxonomies_active", where: "status = 'ACTIVE'")
+  @@map("taxonomies")
+}
+
+// Category model with hierarchical support
+model Category {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId       String    @map("tenant_id") @db.Uuid
+  taxonomyId     String    @map("taxonomy_id") @db.Uuid
+  parentId       String?   @map("parent_id") @db.Uuid
+  name           String    @db.VarChar(100)
+  slug           String    @db.VarChar(120)
+  description    String?
+  level          Int       @default(0) @db.SmallInt
+  path           String
+  sortOrder      Int       @default(0) @map("sort_order")
+  isLeaf         Boolean   @default(true) @map("is_leaf")
+  metadata       Json      @default("{}")
+  iconUrl        String?   @map("icon_url")
+  color          String?   @db.VarChar(7)
+  synonyms       String[]  @default([])
+  aiGenerated    Boolean   @default(false) @map("ai_generated")
+  confidenceScore Decimal? @map("confidence_score") @db.Decimal(3,2)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz
+  version        Int       @default(1)
+  createdBy      String?   @map("created_by") @db.Uuid
+  updatedBy      String?   @map("updated_by") @db.Uuid
+
+  // Relations
+  taxonomy      Taxonomy        @relation(fields: [taxonomyId], references: [id], onDelete: Cascade)
+  parent        Category?       @relation("CategoryHierarchy", fields: [parentId], references: [id])
+  children      Category[]      @relation("CategoryHierarchy")
+  classifications Classification[]
+  usageStats    CategoryUsageStat[]
+
+  // Indexes and constraints
+  @@unique([tenantId, taxonomyId, name], name: "uk_categories_taxonomy_name")
+  @@unique([tenantId, taxonomyId, slug], name: "uk_categories_taxonomy_slug")
+  @@index([tenantId], name: "idx_categories_tenant_id")
+  @@index([taxonomyId], name: "idx_categories_taxonomy_id")
+  @@index([parentId], name: "idx_categories_parent_id")
+  @@index([level], name: "idx_categories_level")
+  @@index([path], name: "idx_categories_path")
+  @@index([sortOrder], name: "idx_categories_sort_order")
+  @@index([aiGenerated, confidenceScore], name: "idx_categories_ai_generated")
+  @@index([createdAt], name: "idx_categories_created_at")
+  @@index([tenantId, taxonomyId], name: "idx_categories_active", where: "deleted_at IS NULL")
+  @@map("categories")
+}
+
+// Classification model for entity-category assignments
+model Classification {
+  id                String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId          String              @map("tenant_id") @db.Uuid
+  entityType        String              @map("entity_type") @db.VarChar(50)
+  entityId          String              @map("entity_id") @db.Uuid
+  categoryId        String              @map("category_id") @db.Uuid
+  confidenceScore   Decimal             @default(1.0) @map("confidence_score") @db.Decimal(3,2)
+  assignedBy        ClassificationSource @default(SYSTEM) @map("assigned_by")
+  assignmentContext Json                @default("{}") @map("assignment_context")
+  status            ClassificationStatus @default(CONFIRMED)
+  expiresAt         DateTime?           @map("expires_at") @db.Timestamptz
+  createdAt         DateTime            @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt         DateTime            @updatedAt @map("updated_at") @db.Timestamptz
+  deletedAt         DateTime?           @map("deleted_at") @db.Timestamptz
+  version           Int                 @default(1)
+  createdBy         String?             @map("created_by") @db.Uuid
+  updatedBy         String?             @map("updated_by") @db.Uuid
+
+  // Relations
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  history  ClassificationHistory[]
+
+  // Indexes and constraints
+  @@unique([tenantId, entityType, entityId, categoryId], name: "uk_classifications_entity_category")
+  @@index([tenantId], name: "idx_classifications_tenant_id")
+  @@index([entityType, entityId], name: "idx_classifications_entity")
+  @@index([categoryId], name: "idx_classifications_category_id")
+  @@index([assignedBy], name: "idx_classifications_assigned_by")
+  @@index([status], name: "idx_classifications_status")
+  @@index([confidenceScore], name: "idx_classifications_confidence", sort: Desc)
+  @@index([expiresAt], name: "idx_classifications_expires_at", where: "expires_at IS NOT NULL")
+  @@index([createdAt], name: "idx_classifications_created_at")
+  @@index([tenantId, entityType, entityId], name: "idx_classifications_active", where: "deleted_at IS NULL")
+  @@map("classifications")
+}
+
+// Classification history for audit trail
+model ClassificationHistory {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId         String    @map("tenant_id") @db.Uuid
+  classificationId String    @map("classification_id") @db.Uuid
+  changeType       String    @map("change_type") @db.VarChar(20)
+  previousValues   Json?     @map("previous_values")
+  newValues        Json?     @map("new_values")
+  changedBy        String?   @map("changed_by") @db.Uuid
+  changeReason     String?   @map("change_reason") @db.VarChar(200)
+  confidenceDelta  Decimal?  @map("confidence_delta") @db.Decimal(3,2)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  // Relations
+  classification Classification @relation(fields: [classificationId], references: [id], onDelete: Cascade)
+
+  // Indexes
+  @@index([tenantId], name: "idx_class_hist_tenant_id")
+  @@index([classificationId], name: "idx_class_hist_classification_id") 
+  @@index([changeType], name: "idx_class_hist_change_type")
+  @@index([createdAt], name: "idx_class_hist_created_at")
+  @@index([changedBy], name: "idx_class_hist_changed_by")
+  @@map("classification_history")
+}
+
+// Category usage analytics
+model CategoryUsageStat {
+  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId              String   @map("tenant_id") @db.Uuid
+  categoryId            String   @map("category_id") @db.Uuid
+  totalClassifications  Int      @default(0) @map("total_classifications")
+  activeClassifications Int      @default(0) @map("active_classifications")
+  last30Days            Int      @default(0) @map("last_30_days")
+  trendingScore         Decimal  @default(0) @map("trending_score") @db.Decimal(5,2)
+  entityTypeCounts      Json     @default("{}") @map("entity_type_counts")
+  avgConfidenceScore    Decimal? @map("avg_confidence_score") @db.Decimal(3,2)
+  aiClassificationRate  Decimal? @map("ai_classification_rate") @db.Decimal(3,2)
+  calculatedAt          DateTime @default(now()) @map("calculated_at") @db.Timestamptz
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz  
+  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  // Relations
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  // Indexes and constraints
+  @@unique([tenantId, categoryId], name: "uk_category_usage")
+  @@index([tenantId], name: "idx_category_usage_tenant_id")
+  @@index([categoryId], name: "idx_category_usage_category_id")
+  @@index([trendingScore], name: "idx_category_usage_trending", sort: Desc)
+  @@index([totalClassifications], name: "idx_category_usage_total_class", sort: Desc)
+  @@index([calculatedAt], name: "idx_category_usage_calculated_at")
+  @@map("category_usage_stats")
+}
+
+// Taxonomy health metrics
+model TaxonomyHealthMetric {
+  id                     String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenantId               String   @map("tenant_id") @db.Uuid
+  taxonomyId             String   @map("taxonomy_id") @db.Uuid
+  totalCategories        Int      @default(0) @map("total_categories")
+  activeCategories       Int      @default(0) @map("active_categories")
+  deprecatedCategories   Int      @default(0) @map("deprecated_categories")
+  maxDepth               Int      @default(0) @map("max_depth")
+  avgCategoriesPerLevel  Decimal  @default(0) @map("avg_categories_per_level") @db.Decimal(5,2)
+  totalClassifications   Int      @default(0) @map("total_classifications")
+  aiClassificationsPct   Decimal  @default(0) @map("ai_classifications_pct") @db.Decimal(5,2)
+  avgConfidenceScore     Decimal  @default(0) @map("avg_confidence_score") @db.Decimal(3,2)
+  pendingClassifications Int      @default(0) @map("pending_classifications")
+  orphanedCategories     Int      @default(0) @map("orphaned_categories")
+  duplicateNames         Int      @default(0) @map("duplicate_names")
+  emptyCategories        Int      @default(0) @map("empty_categories")
+  calculatedAt           DateTime @default(now()) @map("calculated_at") @db.Timestamptz
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  // Relations
+  taxonomy Taxonomy @relation(fields: [taxonomyId], references: [id], onDelete: Cascade)
+
+  // Indexes and constraints
+  @@unique([tenantId, taxonomyId], name: "uk_taxonomy_health")
+  @@index([tenantId], name: "idx_taxonomy_health_tenant_id")
+  @@index([taxonomyId], name: "idx_taxonomy_health_taxonomy_id")
+  @@index([calculatedAt], name: "idx_taxonomy_health_calculated_at")
+  @@index([orphanedCategories, duplicateNames, emptyCategories], name: "idx_taxonomy_health_quality")
+  @@map("taxonomy_health_metrics")
+}
+
+// Enums
+enum NamespaceType {
+  CORE        @map("core")
+  APP         @map("app")
+  SYSTEM      @map("system")
+  TENANT      @map("tenant")
+  MARKETPLACE @map("marketplace")
+}
+
+enum TaxonomyStatus {
+  DRAFT      @map("draft")
+  ACTIVE     @map("active")
+  DEPRECATED @map("deprecated")
+  ARCHIVED   @map("archived")
+}
+
+enum ClassificationSource {
+  SYSTEM @map("system")
+  USER   @map("user")
+  AI     @map("ai")
+}
+
+enum ClassificationStatus {
+  PENDING   @map("pending")
+  CONFIRMED @map("confirmed")
+  REJECTED  @map("rejected")
+}

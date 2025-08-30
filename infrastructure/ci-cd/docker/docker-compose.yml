@@ -1,0 +1,138 @@
+# Copyright (c) 2025 Eventful India Marketing Services, India
+# Docker Compose - Taxonomy Service Development
+# Service: taxonomy (3201)
+
+version: '3.8'
+
+services:
+  taxonomy:
+    build:
+      context: ../../..
+      dockerfile: infrastructure/ci-cd/docker/Dockerfile
+    container_name: taxonomy-${ENVIRONMENT:-development}
+    ports:
+      - "3201:3201"  # Registry port
+    environment:
+      - NODE_ENV=${ENVIRONMENT:-development}
+      - DATABASE_URL=postgresql://taxonomy_user:taxonomy_pass@postgres:5432/taxonomy
+      - REDIS_URL=redis://redis:6379
+      - AUTH_SERVICE_URL=http://auth:3100
+      - AUDIT_SERVICE_URL=http://audit:3101  
+      - MASTERDATA_SERVICE_URL=http://masterdata:3200
+      - API_GATEWAY_URL=http://api-gateway:3000
+      - SERVICE_NAME=taxonomy
+      - SERVICE_PORT=3201
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - eventzr
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3201/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: taxonomy-postgres-${ENVIRONMENT:-development}
+    environment:
+      - POSTGRES_DB=taxonomy
+      - POSTGRES_USER=taxonomy_user
+      - POSTGRES_PASSWORD=taxonomy_pass
+      - POSTGRES_INITDB_ARGS=--auth-host=scram-sha-256
+    ports:
+      - "5432:5432"
+    volumes:
+      - taxonomy_postgres_data:/var/lib/postgresql/data
+      - ./scripts/init-db.sql:/docker-entrypoint-initdb.d/01-init-db.sql
+    networks:
+      - eventzr
+    restart: unless-stopped
+    command: [
+      "postgres",
+      "-c", "shared_preload_libraries=pg_stat_statements",
+      "-c", "pg_stat_statements.track=all",
+      "-c", "max_connections=200",
+      "-c", "row_security=on"
+    ]
+
+  redis:
+    image: redis:7-alpine
+    container_name: taxonomy-redis-${ENVIRONMENT:-development}
+    ports:
+      - "6379:6379"
+    volumes:
+      - taxonomy_redis_data:/data
+      - ./scripts/redis.conf:/etc/redis/redis.conf
+    networks:
+      - eventzr
+    restart: unless-stopped
+    command: ["redis-server", "/etc/redis/redis.conf"]
+
+  opensearch:
+    image: opensearchproject/opensearch:2.11.0
+    container_name: taxonomy-opensearch-${ENVIRONMENT:-development}
+    environment:
+      - discovery.type=single-node
+      - plugins.security.disabled=true  # Disabled for local dev only
+      - bootstrap.memory_lock=true
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+      nofile:
+        soft: 65536
+        hard: 65536
+    ports:
+      - "9200:9200"
+      - "9600:9600"
+    volumes:
+      - taxonomy_opensearch_data:/usr/share/opensearch/data
+    networks:
+      - eventzr
+    restart: unless-stopped
+
+  # Mock services for local development
+  auth-mock:
+    image: eventzr/auth-mock:latest
+    container_name: auth-mock-${ENVIRONMENT:-development}
+    ports:
+      - "3100:3100"
+    networks:
+      - eventzr
+    restart: unless-stopped
+
+  audit-mock:
+    image: eventzr/audit-mock:latest  
+    container_name: audit-mock-${ENVIRONMENT:-development}
+    ports:
+      - "3101:3101"
+    networks:
+      - eventzr
+    restart: unless-stopped
+
+  masterdata-mock:
+    image: eventzr/masterdata-mock:latest
+    container_name: masterdata-mock-${ENVIRONMENT:-development}
+    ports:
+      - "3200:3200"
+    networks:
+      - eventzr
+    restart: unless-stopped
+
+volumes:
+  taxonomy_postgres_data:
+    name: taxonomy_postgres_data_${ENVIRONMENT:-development}
+  taxonomy_redis_data:
+    name: taxonomy_redis_data_${ENVIRONMENT:-development}
+  taxonomy_opensearch_data:
+    name: taxonomy_opensearch_data_${ENVIRONMENT:-development}
+
+networks:
+  eventzr:
+    name: eventzr-${ENVIRONMENT:-development}
+    external: true

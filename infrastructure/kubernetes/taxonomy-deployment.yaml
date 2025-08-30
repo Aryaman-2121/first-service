@@ -1,0 +1,188 @@
+# Copyright (c) 2025 Eventful India Marketing Services, India
+# Kubernetes Deployment - Taxonomy Service
+# Alternative to Lambda deployment for EKS/GKE environments
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: taxonomy
+  namespace: eventzr-data
+  labels:
+    app: taxonomy
+    service: taxonomy
+    port: "3201"
+    category: data
+    sequence: "4"
+    platform: eventzr
+spec:
+  replicas: 3
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 1
+  
+  selector:
+    matchLabels:
+      app: taxonomy
+  
+  template:
+    metadata:
+      labels:
+        app: taxonomy
+        service: taxonomy
+        port: "3201"
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "3201"
+        prometheus.io/path: "/metrics"
+    
+    spec:
+      serviceAccountName: taxonomy
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        runAsGroup: 1001
+        fsGroup: 1001
+      
+      containers:
+        - name: taxonomy
+          image: eventzr/taxonomy:latest
+          imagePullPolicy: IfNotPresent
+          
+          ports:
+            - name: http
+              containerPort: 3201
+              protocol: TCP
+          
+          env:
+            - name: NODE_ENV
+              value: "production"
+            - name: SERVICE_NAME
+              value: "taxonomy"
+            - name: SERVICE_PORT
+              value: "3201"
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: taxonomy-db-secret
+                  key: database-url
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: taxonomy-redis-secret
+                  key: redis-url
+            - name: AUTH_SERVICE_URL
+              value: "http://auth:3100"
+            - name: AUDIT_SERVICE_URL
+              value: "http://audit:3101"
+            - name: MASTERDATA_SERVICE_URL
+              value: "http://masterdata:3200"
+          
+          resources:
+            limits:
+              cpu: 1000m
+              memory: 1Gi
+            requests:
+              cpu: 500m
+              memory: 512Mi
+          
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 1
+          
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: cache
+              mountPath: /app/.cache
+      
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: cache
+          emptyDir: {}
+      
+      nodeSelector:
+        node-type: compute
+      
+      tolerations:
+        - key: "taxonomy-dedicated"
+          operator: "Equal"
+          value: "true"
+          effect: "NoSchedule"
+      
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchExpressions:
+                    - key: app
+                      operator: In
+                      values: ["taxonomy"]
+                topologyKey: kubernetes.io/hostname
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: taxonomy
+  namespace: eventzr-data
+  labels:
+    app: taxonomy
+    service: taxonomy
+    port: "3201"
+spec:
+  type: ClusterIP
+  ports:
+    - port: 3201
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    app: taxonomy
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: taxonomy
+  namespace: eventzr-data
+  labels:
+    app: taxonomy
+    service: taxonomy
+
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: taxonomy
+  namespace: eventzr-data
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: taxonomy

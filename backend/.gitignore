@@ -1,0 +1,74 @@
+# Node.js
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Build output
+dist/
+coverage/
+build/
+.cache/
+tmp/
+temp/
+
+# Next.js (if used)
+.next/
+out/
+
+# Environment variables
+.env
+.env.*
+!.env.sample
+
+# Prisma
+prisma/.env
+prisma/migrations/
+prisma/generated/
+
+# Database backups and seeds
+database/backup/
+database/seeds/
+database/fixtures/
+database/maintenance/
+database/monitoring/
+database/performance/
+database/triggers/
+database/views/
+database/extensions/
+database/functions/
+database/procedures/
+database/security/
+database/types/
+database/schema/
+database/configuration/
+
+# Logs
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+
+# Test output
+test-results/
+__tests__/
+tests/
+*.spec.ts
+*.test.ts
+
+# Docker
+*.pid
+*.seed.ts
+
+# Misc
+*.tgz
+*.gz
+*.zip
+*.bak
+*.tmp

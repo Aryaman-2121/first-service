@@ -1,0 +1,120 @@
+# Copyright (c) 2025 Eventful India Marketing Services, India
+# Helm Values - Taxonomy Service
+# Kubernetes deployment configuration
+
+# Service metadata (from registry)
+service:
+  name: taxonomy
+  port: 3201
+  category: data
+  sequence: 4
+
+# Image configuration
+image:
+  repository: eventzr/taxonomy
+  tag: "latest"
+  pullPolicy: IfNotPresent
+
+# Deployment configuration
+replicaCount: 3
+
+# Resource limits (environment-specific)
+resources:
+  limits:
+    cpu: 1000m
+    memory: 1Gi
+  requests:
+    cpu: 500m
+    memory: 512Mi
+
+# Autoscaling
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+
+# Service configuration
+k8sService:
+  type: ClusterIP
+  port: 3201
+  targetPort: 3201
+
+# Ingress configuration
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    nginx.ingress.kubernetes.io/rate-limit: "600"  # Registry: 600 RPM
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+  hosts:
+    - host: api.eventzr.com
+      paths:
+        - path: /v1/taxonomy
+          pathType: Prefix
+  tls:
+    - secretName: eventzr-tls
+      hosts:
+        - api.eventzr.com
+
+# Database configuration
+database:
+  host: taxonomy-postgres
+  port: 5432
+  name: taxonomy
+  user: taxonomy_user
+  existingSecret: taxonomy-db-secret
+  secretKey: password
+
+# Cache configuration  
+redis:
+  host: taxonomy-redis
+  port: 6379
+  existingSecret: taxonomy-redis-secret
+  secretKey: auth-token
+
+# Environment variables
+env:
+  NODE_ENV: production
+  SERVICE_NAME: taxonomy
+  SERVICE_PORT: "3201"
+  API_RATE_LIMIT: "600"
+  REDIS_TTL: "300"
+
+# Health checks
+healthcheck:
+  enabled: true
+  path: /health
+  initialDelaySeconds: 30
+  periodSeconds: 10
+  timeoutSeconds: 5
+  failureThreshold: 3
+
+# Security context
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 1001
+  runAsGroup: 1001
+  readOnlyRootFilesystem: true
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop:
+      - ALL
+
+# Pod disruption budget
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+# Network policy
+networkPolicy:
+  enabled: true
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              name: api-gateway
+      ports:
+        - protocol: TCP
+          port: 3201
